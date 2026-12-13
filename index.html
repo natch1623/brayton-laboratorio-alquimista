@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ciclo Brayton · El laboratorio de la alquimista</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+  <link rel="stylesheet" href="css/estilos.css">
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+  <div id="escenario" class="escenario" data-atmosfera="portada">
+    <canvas id="fondo" aria-hidden="true"></canvas>
+    <div id="tres" aria-hidden="true"></div>
+    <svg id="hud" viewBox="0 0 1920 1080" aria-hidden="true"></svg>
+    <svg id="gestos" viewBox="0 0 1920 1080" aria-hidden="true"></svg>
+    <svg class="filtros" width="0" height="0" aria-hidden="true" focusable="false">
+      <defs>
+        <filter id="brillo" x="-50%" y="-50%" width="200%" height="200%" color-interpolation-filters="sRGB">
+          <feGaussianBlur stdDeviation="5" result="b"/>
+          <feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+        <filter id="brillo-suave" x="-50%" y="-50%" width="200%" height="200%">
+          <feGaussianBlur stdDeviation="9"/>
+        </filter>
+      </defs>
+    </svg>
+
+    <!-- ============ PORTADA ============ -->
+    <section class="diapo portada" data-diapo="portada" aria-label="Portada">
+      <svg id="sello" class="sello" viewBox="-470 -470 940 940" aria-hidden="true">
+        <defs>
+          <path id="anillo-texto" d="M 0 -398 A 398 398 0 1 1 -0.1 -398"/>
+        </defs>
+        <circle class="trazo grueso" r="452" pathLength="1"/>
+        <circle class="trazo" r="436" pathLength="1"/>
+        <text class="runas"><textPath href="#anillo-texto">admisión · compresión · combustión · expansión · escape · admisión · compresión · combustión · expansión · escape ·</textPath></text>
+        <circle class="trazo" r="372" pathLength="1"/>
+        <!-- El cuadrado une los cuatro estados en el orden del diagrama T–s: 1 abajo a la izquierda, 2 arriba, 3 arriba a la derecha, 4 abajo. -->
+        <polygon class="trazo" points="-263,263 -263,-263 263,-263 263,263" pathLength="1"/>
+        <polygon class="trazo fino" points="0,-372 372,0 0,372 -372,0" pathLength="1"/>
+        <circle class="trazo fino" r="262" pathLength="1"/>
+        <g class="sellos">
+          <g class="estado-sello" transform="translate(-263 263)"><circle r="44"/><text>1</text></g>
+          <g class="estado-sello" transform="translate(-263 -263)"><circle r="44"/><text>2</text></g>
+          <g class="estado-sello" transform="translate(263 -263)"><circle r="44"/><text>3</text></g>
+          <g class="estado-sello" transform="translate(263 263)"><circle r="44"/><text>4</text></g>
+        </g>
+      </svg>
+
+      <div class="contenido">
+        <!-- Espacios de logos: reemplaza cada <div class="logo"> por <img src="..." alt="..."> -->
+        <div class="logos">
+          <div class="logo">Logo</div>
+          <div class="logo">Logo</div>
+        </div>
+        <h1 class="titulo">Ciclo<br>Brayton</h1>
+        <p class="subtitulo">La transmutación del aire en trabajo</p>
+        <!-- Datos de la portada: reemplaza «Por definir» con los datos reales. -->
+        <dl class="datos">
+          <div><dt>Institución</dt><dd class="pendiente">Por definir</dd></div>
+          <div><dt>Curso</dt><dd class="pendiente">Por definir</dd></div>
+          <div><dt>Integrantes</dt><dd class="pendiente">Por definir</dd></div>
+          <div><dt>Docente</dt><dd class="pendiente">Por definir</dd></div>
+          <div><dt>Fecha</dt><dd class="pendiente">Por definir</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <!-- ============ SECCIÓN 3 · DIAGRAMAS ============ -->
+    <section class="diapo s3" data-diapo="s3" aria-label="Diagramas del ciclo">
+      <header class="s3-cabecera">
+        <p class="capitulo">Diagramas del ciclo</p>
+        <ol class="fases">
+          <li data-fase="admision">Admisión</li>
+          <li data-fase="compresion">Compresión</li>
+          <li data-fase="combustion">Combustión</li>
+          <li data-fase="expansion">Expansión</li>
+          <li data-fase="escape">Escape</li>
+        </ol>
+      </header>
+      <div class="relato" aria-live="polite">
+        <p class="proceso"></p>
+        <h2 class="relato-titulo"></h2>
+        <p class="relato-texto"></p>
+        <div class="ecuacion"></div>
+        <dl class="lectura"></dl>
+      </div>
+      <aside class="panel">
+        <svg id="diagrama-pv" class="diagrama"></svg>
+        <svg id="diagrama-ts" class="diagrama"></svg>
+        <p class="leyenda"><span class="muestra discontinua"></span>Isentrópica <span class="muestra continua"></span>Presión constante</p>
+      </aside>
+    </section>
+
+    <div id="cortina" class="cortina" aria-hidden="true"></div>
+
+    <div id="libre" class="modo-libre" hidden>
+      <p>Modo libre: arrastra para girar, rueda para acercar.</p>
+      <button type="button" data-accion="armar">Desarmar</button>
+      <button type="button" data-accion="libre">Salir</button>
+    </div>
+
+    <nav id="indice" class="indice" hidden aria-label="Índice de la presentación">
+      <h2>Índice</h2>
+      <ol></ol>
+    </nav>
+
+    <nav class="controles" aria-label="Controles">
+      <button type="button" data-accion="anterior" aria-label="Anterior" title="Anterior (←)">‹</button>
+      <button type="button" data-accion="indice" aria-label="Índice" title="Índice (I)">☰</button>
+      <button type="button" data-accion="siguiente" aria-label="Siguiente" title="Siguiente (→)">›</button>
+      <button type="button" data-accion="libre" aria-label="Modo libre del modelo" title="Modo libre (L)">◎</button>
+      <button type="button" data-accion="movimiento" aria-label="Reducir movimiento" aria-pressed="false" title="Reducir movimiento (M)">≈</button>
+      <button type="button" data-accion="pantalla" aria-label="Pantalla completa" title="Pantalla completa (F)">⛶</button>
+    </nav>
+  </div>
+</body>
+</html>
