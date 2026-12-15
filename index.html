@@ -119,12 +119,24 @@
       <ol></ol>
     </nav>
 
+    <div id="remoto" class="remoto" hidden>
+      <div class="remoto-caja" role="dialog" aria-label="Control remoto desde el teléfono">
+        <h2>Control desde el teléfono</h2>
+        <div id="remoto-qr" class="remoto-qr"></div>
+        <p>Escanea el código o abre el enlace. Sala <strong id="remoto-codigo">…</strong></p>
+        <p class="remoto-enlace" id="remoto-enlace"></p>
+        <p class="remoto-estado" id="remoto-estado"></p>
+        <p class="remoto-ayuda">R o Esc para cerrar</p>
+      </div>
+    </div>
+
     <nav class="controles" aria-label="Controles">
       <button type="button" data-accion="anterior" aria-label="Anterior" title="Anterior (←)">‹</button>
       <button type="button" data-accion="indice" aria-label="Índice" title="Índice (I)">☰</button>
       <button type="button" data-accion="siguiente" aria-label="Siguiente" title="Siguiente (→)">›</button>
       <button type="button" data-accion="libre" aria-label="Modo libre del modelo" title="Modo libre (L)">◎</button>
       <button type="button" data-accion="movimiento" aria-label="Reducir movimiento" aria-pressed="false" title="Reducir movimiento (M)">≈</button>
+      <button type="button" data-accion="remoto" aria-label="Control desde el teléfono" title="Control desde el teléfono (R)">▣</button>
       <button type="button" data-accion="pantalla" aria-label="Pantalla completa" title="Pantalla completa (F)">⛶</button>
     </nav>
   </div>

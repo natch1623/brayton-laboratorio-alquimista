@@ -10,6 +10,7 @@ import * as gestos from "./gestos.js";
 import * as laminas from "./laminas.js";
 import * as transiciones from "./transiciones.js";
 import * as detalles from "./detalles.js";
+import * as remoto from "./remoto.js";
 
 // Ruta del modelo definitivo (.glb). Con null se usa el modelo provisional hecho con código.
 const MODELO_URL = null;
@@ -934,6 +935,7 @@ function ir(m) {
   const desde = actual;
   actual = m;
   linea = construir(desde, m);
+  remoto.notificar();
 }
 
 // ---------- Modo libre ----------
@@ -992,6 +994,7 @@ const ACCIONES = {
   libre: alternarLibre,
   armar: alternarExplosion,
   movimiento: alternarMovimiento,
+  remoto: () => alternarRemoto(),
   pantalla: () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(),
 };
 
@@ -1000,6 +1003,7 @@ escenario.addEventListener("click", e => {
   if (boton) { ACCIONES[boton.dataset.accion](); return; }
   const seccion = e.target.closest("button[data-seccion]");
   if (seccion) { alternarIndice(false); ir(primerPaso(Number(seccion.dataset.seccion))); return; }
+  if (!panelRemoto.hidden) { if (!e.target.closest(".remoto-caja")) alternarRemoto(false); return; }
   if (libre || !indice.hidden || e.target.closest("button, a, input, label, .indice, .simulador")) return;
   ir(actual + 1);
 });
@@ -1008,6 +1012,7 @@ addEventListener("keydown", e => {
   if (e.altKey || e.ctrlKey || e.metaKey) return;
   const k = e.key;
   if (!indice.hidden && k !== "Escape" && k.toLowerCase() !== "i") return;
+  if (!panelRemoto.hidden && k !== "Escape" && k.toLowerCase() !== "r") return;
   const enControl = e.target instanceof HTMLInputElement;
   if (enControl && ["ArrowRight", "ArrowLeft", "ArrowUp", "ArrowDown", "Home", "End"].includes(k)) return;
   if (["ArrowRight", "PageDown", " ", "Enter"].includes(k)) { e.preventDefault(); if (!libre) ir(actual + 1); }
@@ -1019,7 +1024,54 @@ addEventListener("keydown", e => {
   else if (k.toLowerCase() === "m") alternarMovimiento();
   else if (k.toLowerCase() === "l") alternarLibre();
   else if (k.toLowerCase() === "e" && libre) alternarExplosion();
-  else if (k === "Escape") { if (!indice.hidden) alternarIndice(false); else if (libre) alternarLibre(); }
+  else if (k.toLowerCase() === "r") alternarRemoto();
+  else if (k === "Escape") { if (!panelRemoto.hidden) alternarRemoto(false); else if (!indice.hidden) alternarIndice(false); else if (libre) alternarLibre(); }
+});
+
+// ---------- Control remoto ----------
+const panelRemoto = $("#remoto");
+function pintarRemoto() {
+  const n = remoto.conectados();
+  $("#remoto-codigo").textContent = remoto.codigoSala() ?? "…";
+  $("#remoto-enlace").textContent = remoto.listo() ? remoto.enlaceControl() : "Conectando…";
+  $("#remoto-estado").textContent = !remoto.listo() ? "Preparando la sala…"
+    : n ? `${n === 1 ? "Un teléfono conectado" : n + " teléfonos conectados"}` : "Esperando al teléfono";
+  $("[data-accion=remoto]").classList.toggle("enlazado", n > 0);
+}
+async function alternarRemoto(abrir = panelRemoto.hidden) {
+  panelRemoto.hidden = !abrir;
+  if (abrir) {
+    pintarRemoto();
+    if (remoto.listo()) remoto.dibujarQR($("#remoto-qr")).catch(() => { $("#remoto-qr").textContent = "No se pudo dibujar el QR."; });
+  }
+}
+remoto.iniciar({
+  estado: () => {
+    const p = PASOS[actual] ?? {};
+    return {
+      paso: actual, total: PASOS.length, sec: p.sec ?? 0,
+      seccion: SECCIONES[p.sec ?? 0]?.nombre ?? "",
+      titulo: p.titulo ?? p.corto ?? p.proceso ?? "",
+      secciones: SECCIONES.map(s => ({ nombre: s.nombre, tiempo: s.tiempo })),
+      libre, reducido,
+    };
+  },
+  accion: m => {
+    if (m.tipo === "seccion") { alternarIndice(false); ir(primerPaso(Number(m.seccion))); return; }
+    if (m.tipo === "paso") { ir(Number(m.paso)); return; }
+    const a = m.accion;
+    if (a === "siguiente" || a === "anterior") { if (libre) alternarLibre(); if (!indice.hidden) alternarIndice(false); alternarRemoto(false); }
+    if (a === "inicio") ir(0);
+    else if (a === "fin") ir(PASOS.length - 1);
+    else if (a === "armar" && !libre) return;
+    else if (a in ACCIONES && a !== "pantalla" && a !== "remoto") ACCIONES[a]();
+    remoto.notificar();
+  },
+  cambio: () => {
+    pintarRemoto();
+    if (!panelRemoto.hidden && remoto.listo() && !$("#remoto-qr svg")) remoto.dibujarQR($("#remoto-qr")).catch(() => {});
+    if (remoto.conectados() > 0 && !panelRemoto.hidden) setTimeout(() => alternarRemoto(false), 900);
+  },
 });
 
 // ---------- Bucle ----------

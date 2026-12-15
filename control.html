@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#0b0912">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Control · Ciclo Brayton</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Cormorant+Garamond:wght@600&display=swap" rel="stylesheet">
+  <style>
+    :root { --bg: #0b0912; --bg2: #17121f; --ink: #f3ede0; --muted: #a89f8e; --oro: #d8b25c; --oro2: #f3dfa2; --rojo: #e0765f; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: "Alegreya Sans", system-ui, sans-serif; }
+    body { display: flex; flex-direction: column; height: 100dvh; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); user-select: none; -webkit-user-select: none; overscroll-behavior: none; }
+    [hidden] { display: none !important; }
+    button { font: inherit; color: inherit; }
+
+    header { display: flex; align-items: center; gap: 10px; padding: 12px 16px 8px; }
+    .punto { width: 10px; height: 10px; border-radius: 50%; background: var(--rojo); flex: none; }
+    .punto.ok { background: #7cc48a; }
+    #conexion { font-size: 14px; color: var(--muted); flex: 1; }
+    #reloj { font-variant-numeric: tabular-nums; font-size: 24px; font-weight: 700; background: none; border: 1px solid #3a3242; border-radius: 10px; padding: 4px 12px; }
+    #reloj.pausa { color: var(--muted); }
+    #reloj.tarde { color: var(--rojo); border-color: var(--rojo); }
+
+    .donde { padding: 4px 18px 10px; }
+    .seccion { font-size: 14px; letter-spacing: .08em; text-transform: uppercase; color: var(--oro); }
+    .titulo { font-family: "Cormorant Garamond", Georgia, serif; font-size: 27px; line-height: 1.1; margin-top: 4px; min-height: 1.1em; }
+    .meta { display: flex; justify-content: space-between; margin-top: 8px; font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .barra { height: 4px; background: #2a2333; border-radius: 2px; margin-top: 6px; overflow: hidden; }
+    .barra i { display: block; height: 100%; width: 0; background: var(--oro); transition: width .3s; }
+
+    main { flex: 1; display: grid; grid-template-rows: 1fr auto; gap: 10px; padding: 8px 14px 10px; min-height: 0; }
+    #siguiente { border: 1px solid var(--oro); border-radius: 22px; background: linear-gradient(160deg, #2a2135, #16111d); font-size: 30px; font-weight: 700; color: var(--oro2); display: grid; place-items: center; touch-action: manipulation; }
+    #siguiente span { display: block; font-size: 70px; line-height: 1; }
+    #anterior { height: 76px; border: 1px solid #3a3242; border-radius: 18px; background: var(--bg2); font-size: 22px; touch-action: manipulation; }
+    button:active { transform: scale(.98); filter: brightness(1.25); }
+    button:disabled { opacity: .35; }
+
+    nav.extra { display: flex; gap: 8px; padding: 0 14px 12px; }
+    nav.extra button { flex: 1; padding: 12px 4px; border: 1px solid #3a3242; border-radius: 12px; background: var(--bg2); font-size: 15px; }
+    nav.extra button[aria-pressed="true"] { background: var(--oro); color: var(--bg); border-color: var(--oro); }
+
+    .hoja { position: fixed; inset: 0; background: rgba(5,4,9,.94); display: flex; flex-direction: column; padding: calc(env(safe-area-inset-top) + 16px) 16px 16px; z-index: 5; }
+    .hoja h2 { font-family: "Cormorant Garamond", Georgia, serif; margin: 0 0 12px; font-size: 30px; color: var(--oro2); }
+    .hoja ol { list-style: none; margin: 0; padding: 0; overflow: auto; flex: 1; }
+    .hoja li button { width: 100%; display: flex; gap: 12px; align-items: baseline; text-align: left; padding: 14px 10px; background: none; border: 0; border-bottom: 1px solid #2a2333; font-size: 19px; }
+    .hoja li button .n { color: var(--oro); width: 1.2em; }
+    .hoja li button .t { margin-left: auto; color: var(--muted); font-size: 15px; font-variant-numeric: tabular-nums; }
+    .hoja li button.aqui { color: var(--oro2); font-weight: 700; }
+    .hoja .cerrar, .hoja .fila button { padding: 14px; border: 1px solid #3a3242; border-radius: 12px; background: var(--bg2); font-size: 17px; }
+    .hoja .fila { display: flex; gap: 8px; margin-top: 12px; }
+    .hoja .fila button { flex: 1; }
+
+    #entrada { flex: 1; display: grid; place-content: center; gap: 16px; padding: 24px; text-align: center; }
+    #entrada h1 { font-family: "Cormorant Garamond", Georgia, serif; font-size: 34px; margin: 0; color: var(--oro2); }
+    #entrada p { color: var(--muted); margin: 0; }
+    #entrada input { font: 700 34px ui-monospace, Consolas, monospace; letter-spacing: .25em; text-align: center; text-transform: uppercase; padding: 12px; width: 100%; background: var(--bg2); color: var(--ink); border: 1px solid var(--oro); border-radius: 14px; }
+    #entrada button { padding: 16px; border: 0; border-radius: 14px; background: var(--oro); color: var(--bg); font-size: 20px; font-weight: 700; }
+    #aviso { font-size: 15px; color: var(--rojo); min-height: 1.2em; }
+  </style>
+</head>
+<body>
+  <form id="entrada" hidden>
+    <h1>Control de la presentación</h1>
+    <p>Escribe el código de sala que aparece en la presentación (tecla R).</p>
+    <input id="codigo" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text" aria-label="Código de sala">
+    <button type="submit">Conectar</button>
+  </form>
+
+  <div id="control" hidden style="display:flex;flex-direction:column;flex:1;min-height:0">
+    <header>
+      <span class="punto" id="punto"></span>
+      <span id="conexion">Conectando…</span>
+      <button id="reloj" class="pausa" type="button" aria-label="Cronómetro: toca para iniciar o pausar, mantén para reiniciar">00:00</button>
+    </header>
+    <div class="donde">
+      <div class="seccion" id="seccion">—</div>
+      <div class="titulo" id="titulo"></div>
+      <div class="meta"><span id="contador">– / –</span><span id="plan"></span></div>
+      <div class="barra"><i id="progreso"></i></div>
+    </div>
+    <main>
+      <button id="siguiente" type="button" disabled><div><span>›</span>Siguiente</div></button>
+      <button id="anterior" type="button" disabled>‹ Anterior</button>
+    </main>
+    <nav class="extra">
+      <button type="button" data-hoja="indice">☰ Índice</button>
+      <button type="button" data-accion="libre" id="b-libre" aria-pressed="false">◎ Libre</button>
+      <button type="button" data-accion="armar" id="b-armar" hidden>⚙ Armar</button>
+      <button type="button" data-accion="movimiento" id="b-mov" aria-pressed="false">≈ Calma</button>
+    </nav>
+  </div>
+
+  <div class="hoja" id="hoja-indice" hidden>
+    <h2>Ir a la sección</h2>
+    <ol id="lista"></ol>
+    <div class="fila">
+      <button type="button" data-accion="inicio">⏮ Inicio</button>
+      <button type="button" data-accion="fin">Fin ⏭</button>
+    </div>
+    <div class="fila"><button type="button" class="cerrar" data-cerrar>Cerrar</button></div>
+  </div>
+
+  <p id="aviso" hidden></p>
+
+  <script type="module" src="js/control.js"></script>
+</body>
+</html>

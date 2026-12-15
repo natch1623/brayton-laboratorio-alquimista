@@ -387,3 +387,23 @@ button { font: inherit; }
 .cielo-svg .rotulo-figura .rombo { fill: none; stroke: var(--accent); stroke-width: 1.2; opacity: .8; }
 .cielo-svg .figura { transition: filter .8s; }
 .cielo-svg .figura.encendida .enlace:not(.guia) { stroke-width: 2.4; opacity: 1; }
+
+/* ---------- Control remoto ---------- */
+.remoto {
+  position: absolute; inset: 0; display: grid; place-items: center; z-index: 6;
+  background: rgba(8, 7, 14, .88); color: #f3ede0; font-family: var(--sans);
+}
+.remoto[hidden] { display: none; }
+.remoto-caja {
+  display: grid; justify-items: center; gap: 10px; padding: 44px 64px; text-align: center;
+  border: 1px solid rgba(216, 178, 92, .55); background: #0b0912;
+}
+.remoto-caja h2 { margin: 0 0 8px; font-family: var(--serif); font-weight: 600; font-size: 46px; color: #f3dfa2; }
+.remoto-qr { width: 360px; height: 360px; background: #fff; display: grid; place-items: center; color: #222; font-size: 20px; }
+.remoto-qr svg { width: 100%; height: 100%; display: block; }
+.remoto-caja p { margin: 0; font-size: 24px; }
+.remoto-caja strong { font-family: ui-monospace, Consolas, monospace; letter-spacing: .18em; color: #d8b25c; font-size: 30px; }
+.remoto-enlace { font-family: ui-monospace, Consolas, monospace; font-size: 18px !important; color: #bfb3a0; }
+.remoto-estado { color: #f3dfa2; }
+.remoto-ayuda { font-size: 17px !important; color: #8d8474; }
+.controles button.enlazado { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 70%, transparent); }
