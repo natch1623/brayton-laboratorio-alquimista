@@ -1,6 +1,8 @@
 // Mando a distancia: se conecta a la sala que abre la presentación (js/remoto.js).
 import { Peer } from "https://esm.sh/peerjs@1.5.4?bundle-deps";
 
+let visor = null; // visor 3D táctil (js/visor.js); se carga aparte para que los botones funcionen aunque falle WebGL
+
 const PREFIJO = "brayton-alq-";
 const DURACION = 30 * 60; // segundos de la exposición
 const $ = s => document.querySelector(s);
@@ -41,7 +43,10 @@ function conectar() {
     marcar(true, `Sala ${codigo} · conectado`);
     con.send({ tipo: "hola" });
   });
-  con.on("data", m => { if (m?.tipo === "estado") pintar(m); });
+  con.on("data", m => {
+    if (m?.tipo === "estado") pintar(m);
+    else if (m?.tipo === "camara") visor?.recibirCamara(m.p, m.o);
+  });
   con.on("close", () => { marcar(false, "Conexión perdida. Reintentando…"); programar(); });
   con.on("error", () => { marcar(false, "Error de conexión. Reintentando…"); programar(); });
 }
@@ -64,16 +69,35 @@ function arrancar(c) {
   });
 }
 
+// ---------- Visor 3D ----------
+async function iniciarVisor() {
+  try {
+    const { Visor } = await import("./visor.js");
+    visor = await Visor.crear($("#visor"), {
+      orbita: (p, o) => enviar({ tipo: "orbita", p, o }, false),
+      pieza: pieza => enviar({ tipo: "pieza", pieza }),
+      marca: punto => enviar({ tipo: "marca", punto }, false),
+      puntero: punto => enviar({ tipo: "puntero", punto }, false),
+      centrar: () => enviar({ tipo: "accion", accion: "centrar" }, false),
+      modo: (texto, clase) => { $("#modo").textContent = texto; $("#modo").className = clase; },
+    });
+    if (estado) visor.recibirEstado(estado);
+  } catch (e) {
+    console.warn("[mando] Sin visor 3D", e);
+    $("#sin3d").hidden = false;
+  }
+}
+
 // Al volver a la app (pantalla bloqueada, cambio de pestaña) se comprueba la conexión.
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") { pedirPantalla(); if (codigo && !con?.open) conectar(); }
 });
 
 // ---------- Órdenes ----------
-function enviar(m) {
+function enviar(m, vibrar = true) {
   if (!con?.open) return;
   con.send(m);
-  navigator.vibrate?.(15);
+  if (vibrar) navigator.vibrate?.(15);
 }
 $("#siguiente").addEventListener("click", () => enviar({ tipo: "accion", accion: "siguiente" }));
 $("#anterior").addEventListener("click", () => enviar({ tipo: "accion", accion: "anterior" }));
@@ -104,10 +128,10 @@ function pintar(m) {
   $("#titulo").textContent = m.titulo || "";
   $("#contador").textContent = `${m.paso + 1} / ${m.total}`;
   $("#progreso").style.width = `${((m.paso + 1) / m.total) * 100}%`;
-  $("#anterior").disabled = m.paso <= 0;
-  $("#siguiente").disabled = m.paso >= m.total - 1;
-  $("#b-libre").setAttribute("aria-pressed", String(!!m.libre));
-  $("#b-armar").hidden = !m.libre;
+  $("#anterior").disabled = m.paso <= 0 && !m.foco;
+  $("#siguiente").disabled = m.paso >= m.total - 1 && !m.foco;
+  pintarDestino(m);
+  visor?.recibirEstado(m);
   $("#b-mov").setAttribute("aria-pressed", String(!!m.reducido));
   if (primera || $("#lista").children.length !== m.secciones.length) {
     $("#lista").innerHTML = m.secciones.map((s, i) =>
@@ -117,6 +141,16 @@ function pintar(m) {
   // El cronómetro arranca solo al salir de la portada.
   if (m.paso > 0 && !corriendo && transcurrido() === 0) alternarReloj();
   pintarReloj();
+}
+
+// En foco, Siguiente recorre las piezas: se indica cuál viene y cuál se está viendo.
+function pintarDestino(m) {
+  $("#destino").textContent = "";
+  $("#enfoque").innerHTML = "";
+  if (!m.foco || !m.piezas) return;
+  const i = m.piezas.findIndex(p => p.id === m.foco);
+  $("#destino").textContent = i < m.piezas.length - 1 ? `→ ${m.piezas[i + 1].nombre.replace(" de combustión", "")}` : "→ vista general";
+  $("#enfoque").innerHTML = `<div class="e">Viendo de cerca</div><div class="n">${m.piezas[i].nombre}</div>`;
 }
 
 // ---------- Cronómetro ----------
@@ -158,4 +192,5 @@ document.addEventListener("pointerdown", pedirPantalla, { once: true });
 // ---------- Inicio ----------
 const desdeEnlace = location.hash.slice(1).trim().toUpperCase();
 if (desdeEnlace) arrancar(desdeEnlace); else pedirCodigo();
+iniciarVisor();
 pedirPantalla();

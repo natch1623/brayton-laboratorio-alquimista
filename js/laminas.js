@@ -61,13 +61,21 @@ export function carnot() {
     const a = k * Math.PI / 6;
     return `<path class="t ambar" pathLength="1" d="M${170 + 100 * Math.cos(a)} ${210 + 100 * Math.sin(a)} L${170 + 130 * Math.cos(a)} ${210 + 130 * Math.sin(a)}"/>`;
   }).join("");
+  // Foco frío: cristal de hielo de seis brazos con horquillas, en espejo del sol.
+  const cristales = Array.from({ length: 6 }, (_, k) => {
+    const a = k * Math.PI / 3 - Math.PI / 2, c = Math.cos(a), s = Math.sin(a);
+    const P = r => [630 + r * c, 210 + r * s];
+    const [x0, y0] = P(96), [x1, y1] = P(134), [xm, ym] = P(116);
+    const h = (g) => `M${xm.toFixed(1)} ${ym.toFixed(1)} L${(xm + 14 * Math.cos(a + g)).toFixed(1)} ${(ym + 14 * Math.sin(a + g)).toFixed(1)}`;
+    return `<path class="t frio" pathLength="1" d="M${x0.toFixed(1)} ${y0.toFixed(1)} L${x1.toFixed(1)} ${y1.toFixed(1)} ${h(0.7)} ${h(-0.7)}"/>`;
+  }).join("");
   return `<svg class="lamina-svg" viewBox="0 0 800 720" role="img" aria-label="Límite de Carnot entre los depósitos de 1400 K y 300 K comparado con el ciclo Brayton">
     <circle class="t ambar" pathLength="1" cx="170" cy="210" r="82"/>${rayos}
     <text class="a rotulo" x="170" y="218">T<tspan baseline-shift="sub" font-size="70%">H</tspan> = 1400 K</text>
-    <polygon class="t frio" pathLength="1" points="630,105 700,190 665,320 595,320 560,190"/>
-    <path class="t frio fino" pathLength="1" d="M630 105 L630 320 M560 190 L700 190"/>
-    <text class="a rotulo" x="630" y="360">T<tspan baseline-shift="sub" font-size="70%">L</tspan> = 300 K</text>
-    ${flecha(262, 210, 548, 210, "oro")}
+    <circle class="t frio" pathLength="1" cx="630" cy="210" r="82"/>${cristales}
+    <text class="a rotulo" x="630" y="218">T<tspan baseline-shift="sub" font-size="70%">L</tspan> = 300 K</text>
+    ${flecha(262, 210, 538, 210, "oro")}
+    <text class="a etiqueta-c" x="170" y="388">foco caliente</text><text class="a etiqueta-c" x="630" y="388">foco frío</text>
     <text class="a rotulo" x="405" y="190">máquina térmica</text>
     ${barras.map(([nombre, v, clase], i) => `
       <text class="a etiqueta" x="40" y="${470 + i * 86}">${nombre}</text>
@@ -87,7 +95,7 @@ export function barrasTrabajo() {
     </div>`;
   return `<div class="barras-trabajo">
     ${fila("Ideal", ideal)}${fila("Con η<sub>c</sub> = 0,85 y η<sub>t</sub> = 0,90", real)}
-    <p class="a leyenda-barras"><span class="muestra-c"></span>Consumo del compresor <span class="muestra-n"></span>Trabajo neto en el eje</p>
+    <p class="a leyenda-barras"><span class="muestra-c"></span><span>Consumo del compresor</span> <span class="muestra-n"></span><span>Trabajo neto en el eje</span></p>
   </div>`;
 }
 
@@ -115,14 +123,15 @@ export function curvaRp() {
   const marca = (x, txt, dy) => `<line class="t marca" pathLength="1" x1="${px(x)}" x2="${px(x)}" y1="${H - m.b}" y2="${m.t}"/><text class="a rotulo-izq" x="${px(x) + 8}" y="${m.t + dy}">${txt}</text>`;
   return `<svg class="lamina-svg grafica" viewBox="0 0 ${W} ${H}" role="img" aria-label="Trabajo neto y eficiencia del ciclo ideal frente a la relación de compresión">
     ${rejilla}
-    <text class="eje-n" x="${m.l - 12}" y="26" text-anchor="end">w<tspan baseline-shift="sub" font-size="70%">net</tspan> (kJ/kg)</text>
+    <text class="eje-n" x="4" y="26" text-anchor="start">w<tspan baseline-shift="sub" font-size="70%">net</tspan> (kJ/kg)</text>
     <text class="eje-n" x="${W - m.r + 12}" y="26">η (%)</text>
     <text class="eje-n" x="${W - m.r}" y="${H - 8}" text-anchor="end">r<tspan baseline-shift="sub" font-size="70%">p</tspan></text>
     <polyline class="t curva-w" pathLength="1" points="${w}"/>
     <polyline class="t curva-e" pathLength="1" points="${e}"/>
     ${marca(REF.rp, "r<tspan baseline-shift='sub' font-size='70%'>p</tspan> = 8", 26)}
-    ${marca(rpMax, "máx. w<tspan baseline-shift='sub' font-size='70%'>net</tspan> en " + coma(rpMax, 1), 60)}
-    <text class="a rotulo-izq w" x="${px(19)}" y="${py(resolver(19).wnet) - 14}">w<tspan baseline-shift="sub" font-size="70%">net</tspan></text>
+    ${marca(rpMax, "máx. w<tspan baseline-shift='sub' font-size='70%'>net</tspan> en r<tspan baseline-shift='sub' font-size='70%'>p</tspan> = " + coma(rpMax, 1), H - m.t - m.b - 14)}
+    <circle class="a punto-max" cx="${px(rpMax)}" cy="${py(resolver(rpMax).wnet)}" r="8"/>
+    <text class="a rotulo-izq w" x="${px(21)}" y="${py(resolver(21).wnet) - 16}">w<tspan baseline-shift="sub" font-size="70%">net</tspan></text>
     <text class="a rotulo-izq e" x="${px(20.5)}" y="${pe(resolver(20.5).eta * 100) + 34}">η</text>
   </svg>`;
 }
@@ -290,9 +299,9 @@ export function balance() {
     <path class="t oro" pathLength="1" d="M180 500 L700 500"/>
     ${flecha(400, 60, 400, 280, "ambar")}<text class="a valor-c" x="420" y="110" text-anchor="start">q${sub("in")} = ${coma(qin)}</text>
     ${flecha(200, 500, 200, 440, "frio")}<text class="a valor-c" x="190" y="540" text-anchor="end">w${sub("c")} = ${coma(wc)}</text>
-    ${flecha(600, 440, 600, 494, "oro")}<text class="a valor-c" x="612" y="475" text-anchor="start">w${sub("t")} = ${coma(wt)}</text>
-    ${flecha(700, 500, 790, 500, "oro")}<text class="a valor-c" x="790" y="540" text-anchor="end">w${sub("net")} = ${coma(wnet)}</text>
-    ${flecha(690, 280, 790, 190, "frio")}<text class="a valor-c" x="790" y="170" text-anchor="end">q${sub("out")} = ${coma(qout)}</text>
+    ${flecha(600, 440, 600, 494, "oro")}<text class="a valor-c" x="618" y="478" text-anchor="start">w${sub("t")} = ${coma(wt)}</text>
+    ${flecha(700, 500, 780, 500, "oro")}<text class="a valor-c" x="728" y="610" text-anchor="middle">w${sub("net")} = ${coma(wnet)}</text>
+    ${flecha(690, 270, 760, 200, "frio")}<text class="a valor-c" x="728" y="110" text-anchor="middle">q${sub("out")} = ${coma(qout)}</text>
     ${flecha(0, 340, 112, 340, "frio")}
     <text class="a nota" x="400" y="620">Valores en kJ/kg</text>
   </svg>`;
@@ -302,11 +311,11 @@ export function balance() {
 export function tablaMejoras() {
   const rpMax = (REF.t3 / REF.t1) ** (REF.gamma / (2 * (REF.gamma - 1)));
   const filas = [
-    ["Regeneración", "igual", "sube si T<sub>4</sub> &gt; T<sub>2</sub>"],
-    ["Interenfriamiento", "sube", "puede bajar sin regeneración"],
-    ["Recalentamiento", "sube", "puede bajar sin regeneración"],
-    ["Mayor T<sub>3</sub>", "sube", "igual en el ideal, sube en el real"],
-    ["Mayor r<sub>p</sub>", `sube hasta r<sub>p</sub> ≈ ${coma(rpMax, 1)}`, "sube"],
+    ["Regeneración", "igual", "sube <small>si T<sub>4</sub> &gt; T<sub>2</sub></small>"],
+    ["Interenfriamiento", "sube", "puede bajar <small>sin regeneración</small>"],
+    ["Recalentamiento", "sube", "puede bajar <small>sin regeneración</small>"],
+    ["Mayor T<sub>3</sub>", "sube", "igual en el ideal <small>sube en el real</small>"],
+    ["Mayor r<sub>p</sub>", `sube <small>hasta r<sub>p</sub> ≈ ${coma(rpMax, 1)}</small>`, "sube"],
   ];
   return `<table class="tabla-mejoras">
     <thead><tr><th>Mejora</th><th>Trabajo neto</th><th>Eficiencia</th></tr></thead>

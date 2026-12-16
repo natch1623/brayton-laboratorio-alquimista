@@ -3,7 +3,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { resolver, tramos, fmt, REF } from "./termo.js";
 import { Diagrama } from "./diagramas.js";
-import { Turbina, CENTRO_PIEZA } from "./modelo.js";
+import { Turbina, CENTRO_PIEZA, EXPLOSION } from "./modelo.js";
 import { Flujo, LIMITES } from "./particulas.js";
 import { Fondo } from "./fondo.js";
 import * as gestos from "./gestos.js";
@@ -11,6 +11,10 @@ import * as laminas from "./laminas.js";
 import * as transiciones from "./transiciones.js";
 import * as detalles from "./detalles.js";
 import * as remoto from "./remoto.js";
+
+// Muchas coreografías se aplican a selecciones que a veces están vacías (diapositivas sin etiquetas,
+// láminas sin trazos): es esperado, así que GSAP no debe avisar por ello.
+gsap.config({ nullTargetWarn: false });
 
 // Ruta del modelo definitivo (.glb). Con null se usa el modelo provisional hecho con código.
 const MODELO_URL = null;
@@ -32,11 +36,11 @@ const ATMOSFERAS = {
   pacto:      { bg1: "#0e1430", bg2: "#28325e", ink: "#eef1f8", muted: "#b9c2d6", accent: "#d8b25c", accent2: "#c9d3e6", polvo: "#c9d3e6" },
   anatomia:   { bg1: "#121014", bg2: "#33251a", ink: "#f2e9dc", muted: "#c4b39c", accent: "#d39a55", accent2: "#e7c48f", polvo: "#e0b47a" },
   intro:      { bg1: "#0c0a17", bg2: "#231a38", ink: "#f3ede0", muted: "#bcb2c4", accent: "#d8b25c", accent2: "#f3dfa2", polvo: "#f3dfa2" },
-  admision:   { bg1: "#f3ede0", bg2: "#d6e5f2", ink: "#1d2a3a", muted: "#4d6075", accent: "#3a6c9e", accent2: "#8fb4d6", polvo: "#7ea7cf" },
-  compresion: { bg1: "#120720", bg2: "#331650", ink: "#f1e8fb", muted: "#bba8d8", accent: "#c7a8f0", accent2: "#8a5cd0", polvo: "#c7a8f0" },
+  admision:   { bg1: "#08131f", bg2: "#1f4467", ink: "#eef4fb", muted: "#a9bdd3", accent: "#8fc1ea", accent2: "#cfe3f5", polvo: "#bfd6ea", resalte: "#3f7fc0" },
+  compresion: { bg1: "#120720", bg2: "#331650", ink: "#f1e8fb", muted: "#bba8d8", accent: "#c7a8f0", accent2: "#8a5cd0", polvo: "#c7a8f0", resalte: "#3f1f78" },
   combustion: { bg1: "#170505", bg2: "#5a1014", ink: "#fff1e0", muted: "#e6b9a0", accent: "#ffb347", accent2: "#b3122e", polvo: "#ffd27a" },
   expansion:  { bg1: "#1c1303", bg2: "#5a3f0a", ink: "#fff6da", muted: "#e2cf98", accent: "#f5c542", accent2: "#fff1b8", polvo: "#ffe7a0" },
-  escape:     { bg1: "#101119", bg2: "#2b3570", ink: "#e9ebf3", muted: "#a7abbd", accent: "#a3a9c9", accent2: "#7c8bd9", polvo: "#9a9aa5" },
+  escape:     { bg1: "#101119", bg2: "#2b3570", ink: "#e9ebf3", muted: "#a7abbd", accent: "#a3a9c9", accent2: "#7c8bd9", polvo: "#9a9aa5", resalte: "#34418f" },
   cierre:     { bg1: "#0b0912", bg2: "#2e2244", ink: "#f3ede0", muted: "#bfb3a0", accent: "#d8b25c", accent2: "#f3dfa2", polvo: "#f3dfa2" },
   balanza:    { bg1: "#0f2828", bg2: "#1f4a47", ink: "#f1ead6", muted: "#b5c8bd", accent: "#e9d79a", accent2: "#efe6d0", polvo: "#e9d79a" },
   cristal:    { bg1: "#0b1a1e", bg2: "#123b3b", ink: "#e8f6f3", muted: "#a5c7c2", accent: "#5fd4b8", accent2: "#a8e6f0", polvo: "#a8e6f0" },
@@ -45,27 +49,29 @@ const ATMOSFERAS = {
   amanecer:   { bg1: "#160d14", bg2: "#5a3230", ink: "#fbefe0", muted: "#dcc3aa", accent: "#f0b860", accent2: "#ffd99a", polvo: "#ffe3b0" },
 };
 const COLORES_FASE = ["#bfd6ea", "#8a5cd0", "#c8162e", "#f5c542", "#3d4a96"];
+// Brillo de la pieza activa: los acentos pálidos lavan el metal, así que hay un tono propio más saturado.
+const resalte = p => ATMOSFERAS[p.atm].resalte ?? ATMOSFERAS[p.atm].accent;
 
 // ---------- Cámaras: posición, objetivo y desplazamiento del encuadre (fracción de pantalla) ----------
-const DIVIDIDA = { dx: -0.205, dy: 0.15 }; // modelo arriba a la izquierda, lámina a la derecha
+const DIVIDIDA = { dx: -0.215, dy: 0.075 }; // modelo a la izquierda bajo la cabecera, lámina a la derecha
 const CAMARAS = {
   portada:    { pos: [10.5, 8.5, 26], obj: [0.2, 0, 0], dx: 0.198, dy: 0 },
-  caliente:   { pos: [5.0, 6.2, 19.5], obj: [0.6, 0, 0], dx: -0.21, dy: 0.17 },
+  caliente:   { pos: [5.0, 6.2, 21.5], obj: [0.6, 0, 0], dx: -0.215, dy: 0.13 },
   despiece:   { pos: [0.4, 5.2, 21], obj: [0.3, 0.2, 0], dx: 0, dy: 0.15 },
   abierto:    { pos: [1.2, 4.2, 19], obj: [0.3, 0, 0], dx: 0.07, dy: 0.13 },
   cerrado:    { pos: [0.6, 2.4, 22], obj: [0.2, -1.3, 0], dx: 0.19, dy: 0.06 },
   boca:       { pos: [-6.4, 0.05, 0.3], obj: [-4.2, 0, 0], dx: 0, dy: 0 },
   intro:      { pos: [5.4, 7.2, 25], obj: [0.2, 0, 0], dx: -0.21, dy: 0.2 },
-  admision:   { pos: [-10.4, 2.5, 7.8], obj: [-3.4, 0, 0], ...DIVIDIDA },
-  compresion: { pos: [-3.8, 3.3, 8.1], obj: [-1.5, 0, 0], ...DIVIDIDA },
-  combustion: { pos: [2.2, 3.9, 7.3], obj: [0.35, 0, 0], ...DIVIDIDA },
-  expansion:  { pos: [4.4, 2.8, 7.3], obj: [1.6, 0, 0], ...DIVIDIDA },
-  escape:     { pos: [9.2, 2.7, 7.3], obj: [3.2, 0, 0], ...DIVIDIDA },
+  admision:   { pos: [-14.6, 3.2, 12.2], obj: [-3.0, -0.65, 0], ...DIVIDIDA },
+  compresion: { pos: [-5.1, 4.95, 12.4], obj: [-1.5, -0.2, 0], ...DIVIDIDA },
+  combustion: { pos: [3.3, 5.6, 11.8], obj: [0.35, 0.35, 0], ...DIVIDIDA },
+  expansion:  { pos: [6.8, 4.8, 12.7], obj: [1.7, 0, 0], ...DIVIDIDA },
+  escape:     { pos: [13.3, 4.7, 12.7], obj: [3.4, 0, 0], ...DIVIDIDA },
   cierre:     { pos: [2.6, 8.2, 24], obj: [0.2, 0, 0], dx: -0.21, dy: 0.2 },
-  fondo:      { pos: [5.4, 7.2, 25], obj: [0.2, 0, 0], dx: -0.21, dy: 0.2 },
+  fondo:      { pos: [5.4, 7.2, 26], obj: [0.2, 0, 0], dx: -0.215, dy: 0.15 },
   cristal:    { pos: [1.2, 7.0, 27], obj: [0.2, 1.0, 0], dx: -0.215, dy: 0.15 },
-  estrella:   { pos: [36, 26, 105], obj: [0, 0, 0], dx: 0.172, dy: 0.023 },
-  rincon:     { pos: [6, 7, 34], obj: [0.2, 0, 0], dx: -0.34, dy: -0.33 },
+  estrella:   { pos: [21.6, 15.6, 63], obj: [0, 0, 0], dx: 0.172, dy: 0.023 },
+  rincon:     { pos: [7.5, 8.8, 42.5], obj: [0.2, 0, 0], dx: -0.3, dy: -0.27 },
   final:      { pos: [10.5, 8.5, 26], obj: [0.2, 0, 0], dx: 0.198, dy: 0 },
 };
 
@@ -94,7 +100,7 @@ const lineas = (lista, clase = "", aparecer = true) => `<div class="pergamino ${
   `<div class="linea${aparecer ? " a" : ""}">${l.nota ? `<span class="nota-linea">${l.nota}</span>` : ""}${k(l.tex ?? l)}</div>`).join("")}</div>`;
 
 // Etiquetas sobre el modelo: anclas en coordenadas del mundo.
-const sobre = (pieza, alto, nombre, funcion) => ({ ancla: () => turbina.ancla(pieza, alto), nombre, funcion });
+const sobre = (pieza, alto, nombre, funcion) => ({ ancla: () => turbina.ancla(pieza, alto), nombre, funcion, pieza });
 const punto = (x, y, nombre, funcion, clase) => ({ ancla: () => new THREE.Vector3(x, y, 0), nombre, funcion, clase });
 
 // ---------- Láminas (contenido de la mitad derecha) ----------
@@ -106,7 +112,7 @@ const LAMINAS = {
       <li class="a">La combustión se sustituye por calor que entra a presión constante.</li>
       <li class="a">El escape se sustituye por calor que sale a presión constante: el ciclo cerrado equivalente.</li>
       <li class="a">Compresión y expansión son adiabáticas y reversibles.</li>
-      <li class="a">c<sub>p</sub> y γ se evalúan a 300 K y no cambian.</li>
+      <li class="a"><span>c<sub>p</sub> y γ se evalúan a 300 K y no cambian.</span></li>
     </ol>`,
   carnot: () => laminas.carnot(),
   balance: () => laminas.balance(),
@@ -123,7 +129,7 @@ const LAMINAS = {
     String.raw`= 1 - r_p^{-(\gamma-1)/\gamma} = 1 - 8^{-0{,}2857} = ${n(sol.eta * 100)}\,\%`,
   ], "", false)}<p class="margen a">Hipótesis: 1→2 y 3→4 isentrópicas, c<sub>p</sub> constante y sin pérdidas de presión.</p></div>`,
   real: () => `<svg class="diagrama diagrama-real"></svg>
-    <p class="leyenda leyenda-real"><span class="muestra discontinua dorada"></span>Ideal <span class="muestra continua roja"></span>Con η<sub>c</sub> = 0,85 y η<sub>t</sub> = 0,90</p>
+    <p class="leyenda leyenda-real"><span class="muestra discontinua dorada"></span><span>Ideal</span> <span class="muestra continua roja"></span><span>Con η<sub>c</sub> = 0,85 y η<sub>t</sub> = 0,90</span></p>
     ${laminas.barrasTrabajo()}`,
   regeneracion: () => lineas([
     { nota: "condición", tex: String.raw`T_4 = ${n(e4.T)}\ \text{K} > T_2 = ${n(e2.T)}\ \text{K}` },
@@ -132,7 +138,7 @@ const LAMINAS = {
     { nota: "eficiencia", tex: String.raw`\eta = \dfrac{${n(sol.wnet)}}{${n(qinRegen)}} = ${n(sol.wnet / qinRegen * 100)}\,\%` },
   ]) + `<p class="margen a">ε = 0,80 es un valor ilustrativo. El trabajo neto no cambia: solo baja el calor que hay que añadir.</p>`,
   mejoras: () => laminas.tablaMejoras(),
-  curva: () => laminas.curvaRp() + `<p class="leyenda"><span class="muestra continua dorada"></span>w<sub>net</sub> (eje izquierdo) <span class="muestra continua azul"></span>η (eje derecho)</p>`,
+  curva: () => laminas.curvaRp() + `<p class="leyenda"><span class="muestra continua dorada"></span><span>w<sub>net</sub> (eje izquierdo)</span> <span class="muestra continua azul"></span><span>η (eje derecho)</span></p>`,
   combinado: () => laminas.combinado(),
   cielo: () => laminas.cielo(),
   datos: () => `<div class="pergamino ficha">
@@ -307,7 +313,7 @@ const PASOS = [
 
   // 4 · La balanza del oro
   {
-    sec: 4, id: "balance", corto: "Balances", atm: "balanza", camara: "fondo", piezas: [], flujo: 0.35, lamina: "balance",
+    sec: 4, id: "balance", corto: "Balances", atm: "balanza", camara: "fondo", piezas: null, flujo: 0.35, lamina: "balance",
     proceso: "Volumen de control", titulo: "La balanza del oro",
     texto: "Cada equipo es un volumen de control en flujo estacionario, sin cambios de energía cinética ni potencial. Cada término se escribe positivo y la flecha indica su sentido.",
     ecuacion: String.raw`q - w = c_p\,(T_{\text{sal}} - T_{\text{ent}})`,
@@ -318,7 +324,7 @@ const PASOS = [
     texto: "El compresor consume casi el 39 % de lo que entrega la turbina. El resto es trabajo neto.",
   },
   {
-    sec: 4, id: "deduccion", corto: "Deducción de η", atm: "balanza", camara: "fondo", piezas: [], flujo: 0.35, lamina: "deduccion",
+    sec: 4, id: "deduccion", corto: "Deducción de η", atm: "balanza", camara: "fondo", piezas: null, flujo: 0.35, lamina: "deduccion",
     alEntrar: raiz => gsap.fromTo(raiz.querySelectorAll(".linea"), { opacity: 0, x: -14 }, { opacity: 1, x: 0, duration: dur(0.6), stagger: dur(0.9), ease: "power2.out" }),
     proceso: "Eficiencia térmica", titulo: "De la definición a la fórmula",
     texto: "En el ciclo ideal, la eficiencia depende solo de la relación de compresión.",
@@ -641,8 +647,9 @@ function crearLamina(p) {
   gsap.set(el, { opacity: 0 });
   cont.appendChild(el);
   p.alCrear?.(el);
-  gsap.set(el.querySelectorAll(".t"), { strokeDashoffset: 1 });
-  gsap.set(el.querySelectorAll(".a"), { opacity: 0 });
+  const trazos = el.querySelectorAll(".t"), apariciones = el.querySelectorAll(".a");
+  if (trazos.length) gsap.set(trazos, { strokeDashoffset: 1 });
+  if (apariciones.length) gsap.set(apariciones, { opacity: 0 });
   if (actualEl) actualEl.classList.add("saliendo");
   return { cont, nueva: el, actual: actualEl };
 }
@@ -660,11 +667,12 @@ function ponerEtiquetas(lista = []) {
   etiquetasVivas = lista.map(e => {
     const div = document.createElement("div");
     div.className = "etiqueta-3d " + (e.clase || "");
+    if (e.pieza && PASOS[actual]?.explosion) { div.dataset.pieza = e.pieza; div.title = "Ver de cerca"; }
     div.innerHTML = `<span class="nombre">${e.nombre}</span>${e.funcion ? `<span class="funcion">${e.funcion}</span>` : ""}`;
     capaEtiquetas.appendChild(div);
     return { div, ancla: e.ancla };
   });
-  gsap.fromTo(capaEtiquetas.children, { opacity: 0 }, { opacity: 1, duration: dur(0.8), stagger: dur(0.12), delay: dur(0.6) });
+  if (etiquetasVivas.length) gsap.fromTo(capaEtiquetas.children, { opacity: 0 }, { opacity: 1, duration: dur(0.8), stagger: dur(0.12), delay: dur(0.6) });
 }
 const proyeccion = new THREE.Vector3();
 function moverEtiquetas() {
@@ -826,7 +834,7 @@ function prepararPaso(p, prev, lamina) {
   if (p.id !== "portada") llenarRelato(p);
   if (!libre) {
     turbina.aislar(p.piezas ?? null, dur(0.9));
-    turbina.resaltar(p.piezas?.length ? p.piezas : null, ATMOSFERAS[p.atm].accent, 0.28, dur(0.9));
+    turbina.resaltar(p.piezas?.length ? p.piezas : null, resalte(p), 0.28, dur(0.9));
     const explosion = p.explosion ?? 0;
     if ((turbina.explosion ?? 0) !== explosion) turbina.explotar(explosion, dur(1.6));
   }
@@ -930,12 +938,108 @@ function ir(m) {
   m = Math.max(0, Math.min(PASOS.length - 1, m));
   if (m === actual) return;
   if (linea) linea.progress(1).kill();
+  if (foco) salirFoco(false);
   detalles.completar();
   capaGestos.innerHTML = "";
   const desde = actual;
   actual = m;
   linea = construir(desde, m);
   remoto.notificar();
+}
+
+// ---------- Foco de pieza: la cámara se acerca a una pieza y una ficha explica qué pasa en ella ----------
+const [x1, x2, x3, x4] = sol.estados;
+const kj = x => fmt(x, 0) + " kJ/kg";
+const FICHAS = {
+  admision: {
+    nombre: "Admisión", papel: "Guía el aire", estado: "Estado 1",
+    texto: "Toma aire del ambiente y lo entrega ordenado, sin remolinos, a la cara del compresor. No le cambia el estado: aquí el aire está a la presión y temperatura del ambiente.",
+    datos: [["p₁", fmt(x1.p, 0) + " kPa"], ["T₁", fmt(x1.T, 0) + " K"], ["Proceso", "entrada al ciclo"]],
+  },
+  compresor: {
+    nombre: "Compresor", papel: "Eleva la presión", estado: "1 → 2 · isentrópico",
+    texto: `Filas de álabes que giran (rotor) y álabes fijos (estator) empujan el aire hacia un espacio cada vez menor. La presión se multiplica por ${REF.rp} y la temperatura sube sin añadir calor. Este trabajo lo paga la turbina.`,
+    datos: [["p₂", fmt(x2.p, 0) + " kPa"], ["T₂", fmt(x2.T, 0) + " K"], ["w꜀ consumido", kj(sol.wc)]],
+  },
+  camara: {
+    nombre: "Cámara de combustión", papel: "Añade el calor", estado: "2 → 3 · presión constante",
+    texto: "El combustible se inyecta y arde con el aire comprimido. La presión casi no cambia; la temperatura salta al máximo del ciclo. Ese máximo lo limita lo que resisten los álabes de la turbina.",
+    datos: [["T₃", fmt(x3.T, 0) + " K"], ["p₃ = p₂", fmt(x3.p, 0) + " kPa"], ["q entrada", kj(sol.qin)]],
+  },
+  turbina: {
+    nombre: "Turbina", papel: "Extrae trabajo", estado: "3 → 4 · isentrópico",
+    texto: "Los gases calientes se expanden sobre sus álabes y la hacen girar. Entrega más trabajo del que consume el compresor; la diferencia es el trabajo neto del ciclo.",
+    datos: [["T₄", fmt(x4.T, 0) + " K"], ["wₜ entregado", kj(sol.wt)], ["w neto", kj(sol.wnet)]],
+  },
+  escape: {
+    nombre: "Escape", papel: "Descarga los gases", estado: "4 → 1 · presión constante",
+    texto: "Los gases salen al ambiente todavía calientes. En el modelo cerrado esto equivale a ceder calor a presión constante. Ese calor perdido es el que aprovechan el regenerador y el ciclo combinado.",
+    datos: [["T₄", fmt(x4.T, 0) + " K"], ["p₄", fmt(x4.p, 0) + " kPa"], ["q rechazado", kj(sol.qout)]],
+  },
+  eje: {
+    nombre: "Eje", papel: "Une las piezas", estado: "Transmite el trabajo",
+    texto: `La turbina mueve al compresor a través del eje: se queda con ${fmt(sol.wc / sol.wt * 100, 0)} % de lo que entrega. El resto sale por el eje como potencia útil hacia un generador o una hélice.`,
+    datos: [["w꜀ / wₜ", fmt(sol.wc / sol.wt * 100, 1) + " %"], ["w neto", kj(sol.wnet)], ["Potencia (10 kg/s)", fmt(sol.potencia, 2) + " MW"]],
+  },
+};
+const ORDEN_FOCO = ["admision", "compresor", "camara", "turbina", "escape", "eje"];
+// Distancia de la cámara a cada pieza (las campanas y el eje son más grandes).
+const ESCALA_FOCO = { admision: 1.25, compresor: 1, camara: 1, turbina: 1, escape: 1.25, eje: 1.45 };
+let foco = null;
+const ficha = $("#foco");
+const focoPermitido = () => !libre && actual > 0;
+
+function pintarFicha(n) {
+  const f = FICHAS[n];
+  ficha.innerHTML = `
+    <p class="foco-estado">${f.estado}</p>
+    <h2 class="foco-nombre">${f.nombre}</h2>
+    <p class="foco-papel">${f.papel}</p>
+    <p class="foco-texto">${f.texto}</p>
+    <dl class="foco-datos">${f.datos.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join("")}</dl>
+    <ol class="foco-orden">${ORDEN_FOCO.map(m => `<li class="${m === n ? "aqui" : ""}">${FICHAS[m].nombre.split(" ")[0]}</li>`).join("")}</ol>`;
+}
+
+function enfocar(n) {
+  if (!FICHAS[n] || !focoPermitido()) return;
+  const primera = !foco;
+  foco = n;
+  if ((turbina.explosion ?? 0) !== 1) turbina.explotar(1, dur(1.2));
+  turbina.aislar([n], dur(0.7));
+  turbina.resaltar([n], resalte(PASOS[actual]), 0.22, dur(0.7));
+  // Posición final de la pieza ya separada.
+  const [ex, ey, ez] = EXPLOSION[n];
+  const a = { x: CENTRO_PIEZA[n] + ex, y: ey, z: ez };
+  const e = ESCALA_FOCO[n];
+  gsap.to(vista, { px: a.x + 3.4 * e, py: a.y + 2.8 * e, pz: a.z + 12 * e, ox: a.x, oy: a.y, oz: a.z, dx: -0.2, dy: 0.02, duration: dur(1.4), ease: "power3.inOut", overwrite: true });
+  escenario.classList.add("en-foco");
+  gsap.to(ficha, { opacity: 0, x: 24, duration: primera ? 0 : dur(0.25), overwrite: true, onComplete: () => {
+    pintarFicha(n);
+    ficha.hidden = false;
+    gsap.fromTo(ficha, { opacity: 0, x: 24 }, { opacity: 1, x: 0, duration: dur(0.7), delay: primera ? dur(0.5) : 0, ease: "power3.out" });
+  } });
+  remoto.notificar();
+}
+
+function salirFoco(animar = true) {
+  if (!foco) return;
+  foco = null;
+  gsap.killTweensOf(ficha);
+  gsap.to(ficha, { opacity: 0, duration: animar ? dur(0.35) : 0, onComplete: () => { ficha.hidden = true; } });
+  escenario.classList.remove("en-foco");
+  if (!animar) { remoto.notificar(); return; }
+  const p = PASOS[actual];
+  turbina.aislar(p.piezas ?? null, dur(0.8));
+  turbina.resaltar(p.piezas?.length ? p.piezas : null, resalte(p), 0.28, dur(0.8));
+  if ((turbina.explosion ?? 0) !== (p.explosion ?? 0)) turbina.explotar(p.explosion ?? 0, dur(1.2));
+  volar(p.camara, 1.3);
+  remoto.notificar();
+}
+
+// En foco, siguiente y anterior recorren las piezas en el orden del aire; al salir del extremo vuelve a la vista general.
+function pasoFoco(delta) {
+  const i = ORDEN_FOCO.indexOf(foco) + delta;
+  if (i < 0 || i >= ORDEN_FOCO.length) salirFoco(); else enfocar(ORDEN_FOCO[i]);
 }
 
 // ---------- Modo libre ----------
@@ -988,8 +1092,8 @@ document.body.classList.toggle("reducido", reducido);
 $("[data-accion=movimiento]").setAttribute("aria-pressed", String(reducido));
 
 const ACCIONES = {
-  anterior: () => ir(actual - 1),
-  siguiente: () => ir(actual + 1),
+  anterior: () => foco ? pasoFoco(-1) : ir(actual - 1),
+  siguiente: () => foco ? pasoFoco(1) : ir(actual + 1),
   indice: () => alternarIndice(),
   libre: alternarLibre,
   armar: alternarExplosion,
@@ -1004,6 +1108,9 @@ escenario.addEventListener("click", e => {
   const seccion = e.target.closest("button[data-seccion]");
   if (seccion) { alternarIndice(false); ir(primerPaso(Number(seccion.dataset.seccion))); return; }
   if (!panelRemoto.hidden) { if (!e.target.closest(".remoto-caja")) alternarRemoto(false); return; }
+  const etiqueta = e.target.closest(".etiqueta-3d[data-pieza]");
+  if (etiqueta && !libre) { enfocar(etiqueta.dataset.pieza); return; }
+  if (foco && !e.target.closest("button")) { pasoFoco(1); return; }
   if (libre || !indice.hidden || e.target.closest("button, a, input, label, .indice, .simulador")) return;
   ir(actual + 1);
 });
@@ -1015,17 +1122,19 @@ addEventListener("keydown", e => {
   if (!panelRemoto.hidden && k !== "Escape" && k.toLowerCase() !== "r") return;
   const enControl = e.target instanceof HTMLInputElement;
   if (enControl && ["ArrowRight", "ArrowLeft", "ArrowUp", "ArrowDown", "Home", "End"].includes(k)) return;
-  if (["ArrowRight", "PageDown", " ", "Enter"].includes(k)) { e.preventDefault(); if (!libre) ir(actual + 1); }
-  else if (["ArrowLeft", "PageUp", "Backspace"].includes(k)) { e.preventDefault(); if (!libre) ir(actual - 1); }
+  if (["ArrowRight", "PageDown", " ", "Enter"].includes(k)) { e.preventDefault(); if (!libre) ACCIONES.siguiente(); }
+  else if (["ArrowLeft", "PageUp", "Backspace"].includes(k)) { e.preventDefault(); if (!libre) ACCIONES.anterior(); }
+  else if (/^[1-6]$/.test(k) && focoPermitido()) enfocar(ORDEN_FOCO[Number(k) - 1]);
+  else if (k === "0" && foco) salirFoco();
   else if (k === "Home") ir(0);
   else if (k === "End") ir(PASOS.length - 1);
   else if (k.toLowerCase() === "i") alternarIndice();
   else if (k.toLowerCase() === "f") ACCIONES.pantalla();
   else if (k.toLowerCase() === "m") alternarMovimiento();
-  else if (k.toLowerCase() === "l") alternarLibre();
+  else if (k.toLowerCase() === "l") { if (foco) salirFoco(); alternarLibre(); }
   else if (k.toLowerCase() === "e" && libre) alternarExplosion();
   else if (k.toLowerCase() === "r") alternarRemoto();
-  else if (k === "Escape") { if (!panelRemoto.hidden) alternarRemoto(false); else if (!indice.hidden) alternarIndice(false); else if (libre) alternarLibre(); }
+  else if (k === "Escape") { if (!panelRemoto.hidden) alternarRemoto(false); else if (!indice.hidden) alternarIndice(false); else if (foco) salirFoco(); else if (libre) alternarLibre(); }
 });
 
 // ---------- Control remoto ----------
@@ -1053,14 +1162,23 @@ remoto.iniciar({
       seccion: SECCIONES[p.sec ?? 0]?.nombre ?? "",
       titulo: p.titulo ?? p.corto ?? p.proceso ?? "",
       secciones: SECCIONES.map(s => ({ nombre: s.nombre, tiempo: s.tiempo })),
-      libre, reducido,
+      libre, reducido, foco,
+      piezas: focoPermitido() ? ORDEN_FOCO.map(id => ({ id, nombre: FICHAS[id].nombre })) : null,
+      explosion: foco ? 1 : (libre ? turbina.explosion ?? 0 : p.explosion ?? 0),
+      aislar: foco ? [foco] : (libre ? null : p.piezas ?? null),
     };
   },
   accion: m => {
     if (m.tipo === "seccion") { alternarIndice(false); ir(primerPaso(Number(m.seccion))); return; }
     if (m.tipo === "paso") { ir(Number(m.paso)); return; }
+    if (m.tipo === "pieza") { alternarRemoto(false); if (m.pieza) enfocar(m.pieza); else salirFoco(); return; }
+    if (m.tipo === "orbita") { orbitaRemota(m); return; }
+    if (m.tipo === "puntero") { punteroRemoto(m.punto); return; }
+    if (m.tipo === "marca") { marcaRemota(m.punto); return; }
     const a = m.accion;
     if (a === "siguiente" || a === "anterior") { if (libre) alternarLibre(); if (!indice.hidden) alternarIndice(false); alternarRemoto(false); }
+    if (a === "libre" && foco) salirFoco(false);
+    if (a === "centrar") { centrar(); return; }
     if (a === "inicio") ir(0);
     else if (a === "fin") ir(PASOS.length - 1);
     else if (a === "armar" && !libre) return;
@@ -1073,6 +1191,80 @@ remoto.iniciar({
     if (remoto.conectados() > 0 && !panelRemoto.hidden) setTimeout(() => alternarRemoto(false), 900);
   },
 });
+
+// ---------- Mando 3D: el teléfono gira la cámara, señala y toca piezas ----------
+const capaMando = document.createElement("div");
+capaMando.id = "mando";
+capaMando.setAttribute("aria-hidden", "true");
+capaMando.innerHTML = `<div class="mando-puntero" hidden></div><div class="mando-aviso"><span></span>Mando</div>`;
+capaEtiquetas.after(capaMando);
+const punteroEl = $(".mando-puntero", capaMando), avisoMando = $(".mando-aviso", capaMando);
+let punteroMundo = null, avisoHasta = 0, ultimaOrbita = 0;
+const aPantalla = v => { proyeccion.copy(v).project(camara); return { x: (proyeccion.x + 1) / 2 * 1920, y: (1 - proyeccion.y) / 2 * 1080 }; };
+
+function avisar(texto) {
+  avisoMando.lastChild.textContent = texto;
+  avisoMando.classList.add("visible");
+  avisoHasta = performance.now() + 1400;
+}
+
+// Cámara absoluta enviada por el teléfono (mismas coordenadas del mundo).
+function orbitaRemota({ p: [px, py, pz], o: [ox, oy, oz] }) {
+  ultimaOrbita = performance.now();
+  avisar("Mando · girando");
+  if (libre) {
+    camara.position.set(px, py, pz);
+    controles.target.set(ox, oy, oz);
+    return;
+  }
+  if (linea && linea.isActive()) linea.progress(1);
+  gsap.to(vista, { px, py, pz, ox, oy, oz, duration: 0.16, ease: "power1.out", overwrite: true });
+}
+
+function punteroRemoto(punto) {
+  punteroMundo = punto ? new THREE.Vector3(...punto) : null;
+  punteroEl.hidden = !punteroMundo;
+  if (punteroMundo) avisar("Mando · señalando");
+}
+
+function marcaRemota(punto) {
+  if (!punto) return;
+  const { x, y } = aPantalla(new THREE.Vector3(...punto));
+  const onda = document.createElement("div");
+  onda.className = "mando-onda";
+  onda.style.transform = `translate(${x}px, ${y}px)`;
+  capaMando.appendChild(onda);
+  gsap.fromTo(onda, { scale: 0.2, opacity: 1 }, { scale: 2.6, opacity: 0, duration: 0.9, ease: "power2.out", onComplete: () => onda.remove() });
+}
+
+// Vuelve al encuadre de la diapositiva.
+function centrar() {
+  if (foco) { salirFoco(); return; }
+  if (libre) alternarLibre();
+  volar(PASOS[actual].camara, 1.2);
+}
+
+// Envía la cámara al teléfono para que su modelo muestre lo mismo (unas 12 veces por segundo).
+let ultimoEnvio = 0, firmaCamara = "";
+function enviarCamara(ahora) {
+  if (!remoto.conectados() || ahora - ultimoEnvio < 80 || ahora - ultimaOrbita < 700) return;
+  ultimoEnvio = ahora;
+  const o = libre ? controles.target : { x: vista.ox, y: vista.oy, z: vista.oz };
+  const datos = [camara.position.x, camara.position.y, camara.position.z, o.x, o.y, o.z].map(v => Math.round(v * 100) / 100);
+  const firma = datos.join();
+  if (firma === firmaCamara) return;
+  firmaCamara = firma;
+  remoto.difundir({ tipo: "camara", p: datos.slice(0, 3), o: datos.slice(3) });
+}
+
+function cuadroMando(ahora) {
+  if (punteroMundo) {
+    const { x, y } = aPantalla(punteroMundo);
+    punteroEl.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+  }
+  if (avisoHasta && ahora > avisoHasta) { avisoMando.classList.remove("visible"); avisoHasta = 0; }
+  enviarCamara(ahora);
+}
 
 // ---------- Bucle ----------
 const reloj = new THREE.Clock();
@@ -1090,6 +1282,7 @@ renderer.setAnimationLoop(() => {
   if (libre) controles.update();
   camara.updateMatrixWorld();
   moverEtiquetas();
+  cuadroMando(performance.now());
   renderer.render(escena, camara);
   // Calidad adaptable: si la computadora no sostiene ~40 cuadros por segundo, baja la resolución y las partículas.
   if (!medido && t > 1.5) {

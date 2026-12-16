@@ -27,6 +27,11 @@ export function enlaceControl() {
 export const codigoSala = () => codigo;
 export const conectados = () => conexiones.size;
 
+// Envía un mensaje cualquiera a todos los teléfonos conectados.
+export function difundir(m) {
+  for (const c of conexiones) if (c.open) c.send(m);
+}
+
 // Envía el estado actual a todos los teléfonos conectados.
 export function notificar() {
   const estado = { tipo: "estado", ...obtenerEstado() };
@@ -47,8 +52,8 @@ function abrir(Peer, intentos = 0) {
     });
     c.on("data", m => {
       if (!m || typeof m !== "object") return;
-      if (m.tipo === "accion" || m.tipo === "seccion" || m.tipo === "paso") ejecutar(m);
       if (m.tipo === "hola") c.send({ tipo: "estado", ...obtenerEstado() });
+      else ejecutar(m);
     });
     const quitar = () => { conexiones.delete(c); alCambiarConexiones(); };
     c.on("close", quitar);

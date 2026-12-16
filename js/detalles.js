@@ -64,8 +64,8 @@ export function entradaRelato(r) {
   tl.fromTo(texto, { opacity: 0, y: 14, filter: "blur(4px)" }, { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.8, ease: "power2.out" }, 0.4);
   if (ecuaciones.length) {
     tl.fromTo(ecuaciones, { clipPath: "inset(-30% 100% -30% 0)" },
-      { clipPath: "inset(-30% 0% -30% 0)", duration: 1.2, ease: "power2.inOut", stagger: 0.3, overwrite: true }, 0.7);
-    tl.fromTo(r.querySelector(".ecuacion"), { "--pluma": 0 }, { "--pluma": 1, duration: 1.2 + 0.3 * (ecuaciones.length - 1), ease: "power2.inOut" }, 0.7);
+      { clipPath: "inset(-30% 0% -30% 0)", duration: 0.8, ease: "power2.inOut", stagger: 0.25, overwrite: true }, 0.45);
+    tl.fromTo(r.querySelector(".ecuacion"), { "--pluma": 0 }, { "--pluma": 1, duration: 0.8 + 0.25 * (ecuaciones.length - 1), ease: "power2.inOut" }, 0.45);
   }
   if (lectura.length) {
     tl.fromTo(lectura, { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.5, stagger: 0.09, ease: "power2.out" }, 0.95);

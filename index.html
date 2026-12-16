@@ -29,11 +29,11 @@
     <svg id="gestos" viewBox="0 0 1920 1080" aria-hidden="true"></svg>
     <svg class="filtros" width="0" height="0" aria-hidden="true" focusable="false">
       <defs>
-        <filter id="brillo" x="-50%" y="-50%" width="200%" height="200%" color-interpolation-filters="sRGB">
+        <filter id="brillo" filterUnits="userSpaceOnUse" x="-2000" y="-2000" width="6000" height="6000" color-interpolation-filters="sRGB">
           <feGaussianBlur stdDeviation="5" result="b"/>
           <feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
         </filter>
-        <filter id="brillo-suave" x="-50%" y="-50%" width="200%" height="200%">
+        <filter id="brillo-suave" filterUnits="userSpaceOnUse" x="-2000" y="-2000" width="6000" height="6000">
           <feGaussianBlur stdDeviation="9"/>
         </filter>
       </defs>
@@ -118,6 +118,8 @@
       <h2>Índice</h2>
       <ol></ol>
     </nav>
+
+    <aside id="foco" class="foco" hidden aria-live="polite"></aside>
 
     <div id="remoto" class="remoto" hidden>
       <div class="remoto-caja" role="dialog" aria-label="Control remoto desde el teléfono">
